@@ -1,0 +1,11 @@
+# Cluster-internal only: reachable from the web pods (NetworkPolicy), never exposed by the Ingress.
+apiVersion: v1
+kind: Service
+metadata:
+  name: garden-ui-api
+  labels: { app: garden-ui-api, app.kubernetes.io/part-of: garden-ui }
+spec:
+  type: ClusterIP
+  selector: { app: garden-ui-api }
+  ports:
+    - { name: http, port: 8080, targetPort: http }

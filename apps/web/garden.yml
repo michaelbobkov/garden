@@ -1,0 +1,14 @@
+kind: Build
+type: container
+name: web
+description: Gravity UI SPA served by unprivileged nginx
+include: [Dockerfile, .dockerignore, package.json, pnpm-lock.yaml, .npmrc, index.html, "tsconfig*.json", vite.config.ts, nginx/**/*, src/**/*]
+---
+kind: Deploy
+type: kubernetes
+name: web
+description: garden-ui-web Deployment, Service and namespace NetworkPolicies
+dependencies: [build.web, deploy.api]
+include: [manifests/**/*]
+spec:
+  manifestTemplates: [manifests/*.yaml]

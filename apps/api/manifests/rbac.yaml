@@ -1,0 +1,47 @@
+# The api runs the Garden CLI in-cluster with this ServiceAccount (least privilege, threat E3).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: garden-ui-api
+  labels: { app.kubernetes.io/part-of: garden-ui }
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: garden-ui-namespace-reader
+  labels: { app.kubernetes.io/part-of: garden-ui }
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: garden-ui-api-namespace-reader
+  labels: { app.kubernetes.io/part-of: garden-ui }
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: garden-ui-namespace-reader
+subjects:
+  - kind: ServiceAccount
+    name: garden-ui-api
+    namespace: ${environment.namespace}
+---
+# Garden needs to create/update workloads only in the namespace of the visualised project.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: garden-ui-api-edit
+  namespace: ${var.targetNamespace}
+  labels: { app.kubernetes.io/part-of: garden-ui }
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+subjects:
+  - kind: ServiceAccount
+    name: garden-ui-api
+    namespace: ${environment.namespace}

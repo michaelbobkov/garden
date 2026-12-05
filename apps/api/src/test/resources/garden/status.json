@@ -1,0 +1,21 @@
+{
+  "success": true,
+  "result": {
+    "providers": {"exec": {"ready": true, "outputs": {}}},
+    "actions": {
+      "Build": {
+        "api": {"state": "ready", "detail": {"runtime": {"actual": {"kind": "local"}}}, "outputs": {}},
+        "web": {"state": "not-ready", "outputs": {}}
+      },
+      "Deploy": {
+        "api": {"state": "ready", "detail": {"state": "ready", "version": "v-82d5dc39a8", "mode": "default", "forwardablePorts": []}, "outputs": {}},
+        "web": {"state": "processing", "outputs": {}},
+        "edge": {"state": "something-new", "outputs": {}}
+      },
+      "Test": {
+        "api-smoke": {"state": "failed", "detail": {"log": "", "success": false}, "outputs": {}}
+      },
+      "Run": {}
+    }
+  }
+}

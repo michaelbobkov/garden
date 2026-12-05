@@ -1,0 +1,14 @@
+# NEG-backed Service for the GKE Ingress; the annotations are inert on other clusters.
+apiVersion: v1
+kind: Service
+metadata:
+  name: garden-ui-web
+  labels: { app: garden-ui-web, app.kubernetes.io/part-of: garden-ui }
+  annotations:
+    cloud.google.com/neg: '{"ingress": true}'
+    cloud.google.com/backend-config: '{"default": "garden-ui-web"}'
+spec:
+  type: ClusterIP
+  selector: { app: garden-ui-web }
+  ports:
+    - { name: http, port: 8080, targetPort: http }

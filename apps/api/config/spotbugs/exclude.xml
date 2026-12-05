@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Each exclusion needs a reason. -->
+<FindBugsFilter>
+  <!-- Records/DTOs defensively copy lists with List.copyOf; Spring-managed beans are injected, not exposed. -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+  </Match>
+  <!-- Executing the Garden CLI is the purpose of the adapter; argv is built from allowlisted, validated values (threat T1). -->
+  <Match>
+    <Class name="dev.gardenui.api.infra.garden.ProcessRunner"/>
+    <Bug pattern="COMMAND_INJECTION"/>
+  </Match>
+  <!-- Project root path comes from validated operator configuration, not user input. -->
+  <Match>
+    <Package name="~dev\.gardenui\.api\.(config|infra\.garden)"/>
+    <Bug pattern="PATH_TRAVERSAL_IN"/>
+  </Match>
+</FindBugsFilter>

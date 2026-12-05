@@ -1,0 +1,12 @@
+{
+  "success": true,
+  "result": {
+    "allEnvironmentNames": ["local", "gcp", "secret-env"],
+    "environmentName": "local",
+    "namespace": "garden-ui-local",
+    "projectName": "garden-ui",
+    "projectRoot": "/workspace/project",
+    "providers": [],
+    "variables": {"gcpProject": "should-not-be-exposed"}
+  }
+}

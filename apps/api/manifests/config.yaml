@@ -1,0 +1,51 @@
+# In-cluster kubeconfig: the visualised project's provider must use context "in-cluster"
+# (this repository: GARDEN_KUBE_CONTEXT, passed through to the Garden CLI).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: garden-ui-api-kubeconfig
+  labels: { app.kubernetes.io/part-of: garden-ui }
+data:
+  kubeconfig: |
+    apiVersion: v1
+    kind: Config
+    clusters:
+      - name: in-cluster
+        cluster:
+          server: https://kubernetes.default.svc
+          certificate-authority: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+    users:
+      - name: garden-ui-api
+        user:
+          tokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+    contexts:
+      - name: in-cluster
+        context:
+          cluster: in-cluster
+          user: garden-ui-api
+          namespace: ${var.targetNamespace}
+    current-context: in-cluster
+---
+# Non-secret environment for the Garden CLI child process (allowlisted via APP_GARDEN_PASSTHROUGH_ENV).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: garden-ui-api-target-env
+  labels: { app.kubernetes.io/part-of: garden-ui }
+data:
+  GARDEN_KUBE_CONTEXT: in-cluster
+  GARDEN_BUILD_MODE: "${var.inClusterBuildMode}"
+  GCP_PROJECT_ID: "${var.gcpProjectId}"
+  GCP_PROJECT_NUMBER: "${var.iapProjectNumber}"
+  GCP_REGION: "${var.gcpRegion}"
+  AR_REPOSITORY: "${var.arRepository}"
+  UI_DOMAIN: "${var.uiDomain}"
+  UI_STATIC_IP_NAME: "${var.staticIpName}"
+  ARMOR_POLICY: "${var.armorPolicy}"
+  SSL_POLICY: "${var.sslPolicy}"
+  OPERATOR_EMAILS: "${var.operatorEmails}"
+  IAP_AUDIENCE: "${var.iapAudience}"
+  GARDEN_UI_TARGET_REPO: "${var.targetRepo}"
+  GARDEN_UI_TARGET_REF: "${var.targetRef}"
+  GARDEN_UI_TARGET_ENVIRONMENTS: "${var.targetEnvironments}"
+  GARDEN_UI_TARGET_NAMESPACE: "${var.targetNamespace}"

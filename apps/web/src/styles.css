@@ -1,0 +1,119 @@
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  gap: 12px;
+  padding: 0 24px 24px;
+  box-sizing: border-box;
+}
+.app__header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0 4px;
+  border-bottom: 1px solid var(--g-color-line-generic);
+}
+.app__header h1 {
+  margin: 0;
+}
+.app__spacer {
+  flex: 1;
+}
+.app__loader {
+  align-self: center;
+  margin-top: 64px;
+}
+.app__panel {
+  padding-top: 12px;
+}
+.app__runs {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.app__run h2 {
+  margin: 0 0 8px;
+}
+.action-graph {
+  position: relative;
+  height: calc(100vh - 180px);
+  min-height: 420px;
+  border: 1px solid var(--g-color-line-generic);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.action-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+}
+.run-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.run-dialog__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.run-log__text {
+  margin: 0;
+  max-height: 480px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--g-color-base-generic);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.data-table {
+  overflow-x: auto;
+}
+.data-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--g-text-body-1-font-size, 13px);
+}
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--g-color-line-generic);
+  vertical-align: middle;
+}
+.data-table th {
+  color: var(--g-color-text-secondary);
+  font-weight: 500;
+}
+.data-table__empty {
+  text-align: center;
+  color: var(--g-color-text-secondary);
+}
+.data-table__link {
+  all: unset;
+  cursor: pointer;
+  color: var(--g-color-text-link);
+}
+.data-table__link:focus-visible {
+  outline: 2px solid var(--g-color-line-focus);
+}
+.data-table tbody th {
+  font-weight: 500;
+  color: var(--g-color-text-primary);
+}

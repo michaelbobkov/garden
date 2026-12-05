@@ -1,0 +1,10 @@
+{
+  "success": false,
+  "errors": [
+    {
+      "type": "configuration",
+      "message": "Error validating exec Deploy b 'b' (b):\n\n/home/runner/secret/path/garden.yml:2",
+      "stack": "Error: Error validating\n    at validateSchema (file:///home/app/.garden/garden.mjs:297795:11)"
+    }
+  ]
+}

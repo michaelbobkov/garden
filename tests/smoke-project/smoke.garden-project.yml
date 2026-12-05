@@ -1,0 +1,39 @@
+# Self-contained Garden project for CI smoke/perf/DAST (exec provider only, no cluster).
+# Stored under this name so the repository's own Garden project does not pick it up; jobs copy it
+# to garden.yml in a scratch directory (see .github/workflows/ci.yml).
+apiVersion: garden.io/v2
+kind: Project
+name: smoke
+defaultEnvironment: local
+environments:
+  - name: local
+providers:
+  - name: exec
+---
+kind: Build
+type: exec
+name: api
+spec:
+  command: [sh, -c, "echo building api"]
+---
+kind: Deploy
+type: exec
+name: api
+dependencies: [build.api]
+spec:
+  deployCommand: [sh, -c, "echo deploying api"]
+  statusCommand: [sh, -c, "exit 0"]
+---
+kind: Deploy
+type: exec
+name: web
+dependencies: [deploy.api]
+spec:
+  deployCommand: [sh, -c, "echo deploying web"]
+---
+kind: Test
+type: exec
+name: api-smoke
+dependencies: [deploy.api]
+spec:
+  command: [sh, -c, "echo smoke ok"]

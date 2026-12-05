@@ -1,0 +1,28 @@
+{
+  "success": true,
+  "result": {
+    "actions": [
+      {"name": "api", "kind": "Build", "type": "container", "state": "unknown", "path": "./apps/api/garden.yml",
+       "dependencies": [], "dependents": ["deploy.api"], "disabled": false,
+       "version": {"configVersion": "v-1", "sourceVersion": "abc", "versionString": "v-feef6c2d36", "dependencyVersions": {}, "files": []},
+       "allowPublish": true},
+      {"name": "web", "kind": "Build", "type": "container", "state": "unknown", "path": "./apps/web/garden.yml",
+       "dependencies": [], "dependents": ["deploy.web"], "disabled": false,
+       "version": {"configVersion": "v-2", "sourceVersion": "def", "versionString": "v-17bf0dbbe9", "dependencyVersions": {}, "files": []}},
+      {"name": "api", "kind": "Deploy", "type": "kubernetes", "state": "unknown", "path": "./apps/api/garden.yml",
+       "dependencies": ["build.api"], "dependents": ["deploy.web", "test.api-smoke"], "disabled": false,
+       "version": {"configVersion": "v-3", "sourceVersion": "abc", "versionString": "v-82d5dc39a8", "dependencyVersions": {"build.api": "v-feef6c2d36"}, "files": []}},
+      {"name": "web", "kind": "Deploy", "type": "kubernetes", "state": "unknown", "path": "./apps/web/garden.yml",
+       "dependencies": ["build.web", "deploy.api"], "dependents": [], "disabled": false,
+       "version": {"configVersion": "v-4", "sourceVersion": "def", "versionString": "v-abaee9aa8e", "dependencyVersions": {}, "files": []}},
+      {"name": "api-smoke", "kind": "Test", "type": "exec", "state": "unknown", "path": "./apps/api/garden.yml",
+       "dependencies": ["deploy.api"], "dependents": [], "disabled": false,
+       "version": {"configVersion": "v-5", "sourceVersion": "abc", "versionString": "v-23d46eda76", "dependencyVersions": {}, "files": []}},
+      {"name": "edge", "kind": "Deploy", "type": "kubernetes", "state": "unknown", "path": "./deploy/gcp/garden.yml",
+       "dependencies": ["deploy.web"], "dependents": [], "disabled": true,
+       "version": {"configVersion": "v-6", "sourceVersion": "ghi", "versionString": "v-8bf1a43fda", "dependencyVersions": {}, "files": []}},
+      {"name": "mystery", "kind": "Workflow", "type": "future", "state": "unknown", "path": "./x/garden.yml",
+       "dependencies": [], "dependents": [], "disabled": false}
+    ]
+  }
+}

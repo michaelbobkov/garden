@@ -1,0 +1,59 @@
+# Garden project for Garden UI itself: `garden deploy --env local` (local Kubernetes) or `--env gcp` (GKE).
+apiVersion: garden.io/v2
+kind: Project
+name: garden-ui
+defaultEnvironment: local
+dotIgnoreFile: .gitignore
+
+variables:
+  namespace: garden-ui
+  apiReplicas: 1
+  webReplicas: 1
+  # Garden project the UI visualises (cloned by the api init container). Defaults to this repository.
+  targetRepo: ${local.env.GARDEN_UI_TARGET_REPO || "https://github.com/your-org/garden-ui.git"}
+  targetRef: ${local.env.GARDEN_UI_TARGET_REF || "main"}
+  targetEnvironments: ${local.env.GARDEN_UI_TARGET_ENVIRONMENTS || "local"}
+  # Namespace where the api may run Garden actions (RoleBinding to ClusterRole edit).
+  targetNamespace: ${local.env.GARDEN_UI_TARGET_NAMESPACE || "garden-ui"}
+  operatorEmails: ${local.env.OPERATOR_EMAILS || ""}
+  iapProjectNumber: ${local.env.GCP_PROJECT_NUMBER || ""}
+  iapAudience: ${local.env.IAP_AUDIENCE || ""}
+  uiDomain: ${local.env.UI_DOMAIN || "garden-ui.example.com"}
+  staticIpName: ${local.env.UI_STATIC_IP_NAME || "garden-ui-ip"}
+  armorPolicy: ${local.env.ARMOR_POLICY || "garden-ui-armor"}
+  sslPolicy: ${local.env.SSL_POLICY || "garden-ui-modern"}
+  gcpProjectId: ${local.env.GCP_PROJECT_ID || "my-project"}
+  gcpRegion: ${local.env.GCP_REGION || "europe-west1"}
+  arRepository: ${local.env.AR_REPOSITORY || "garden-ui"}
+  # Build mode used when the api runs Garden inside the cluster (no Docker daemon there; see R-3).
+  inClusterBuildMode: ${local.env.GARDEN_UI_IN_CLUSTER_BUILD_MODE || "kaniko"}
+
+environments:
+  - name: local
+    defaultNamespace: ${var.namespace}
+    variables:
+      appEnvironment: local
+      authMode: none
+  - name: gcp
+    defaultNamespace: ${var.namespace}
+    production: true
+    variables:
+      appEnvironment: prod
+      authMode: iap
+      webReplicas: 2
+
+providers:
+  - name: local-kubernetes
+    environments: [local]
+    context: ${local.env.GARDEN_KUBE_CONTEXT || "docker-desktop"}
+  - name: kubernetes
+    environments: [gcp]
+    # CI sets GARDEN_KUBE_CONTEXT to the gcloud context (gke_<project>_<region>_<cluster>); the api pod
+    # sets it to "in-cluster" (see apps/api/manifests/kubeconfig.yaml).
+    context: ${local.env.GARDEN_KUBE_CONTEXT || "set-GARDEN_KUBE_CONTEXT"}
+    buildMode: ${local.env.GARDEN_BUILD_MODE || "local-docker"}
+    deploymentRegistry:
+      hostname: ${var.gcpRegion}-docker.pkg.dev
+      namespace: ${var.gcpProjectId}/${var.arRepository}
+      insecure: false
+    imagePullSecrets: []

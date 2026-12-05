@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: garden-ui-web
+  labels: { app: garden-ui-web, app.kubernetes.io/part-of: garden-ui }
+spec:
+  replicas: ${var.webReplicas}
+  selector:
+    matchLabels: { app: garden-ui-web }
+  template:
+    metadata:
+      labels: { app: garden-ui-web, app.kubernetes.io/part-of: garden-ui }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: web
+          image: ${actions.build.web.outputs.deployment-image-id}
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            - { name: API_UPSTREAM, value: "garden-ui-api:8080" }
+            - { name: NGINX_ENTRYPOINT_WORKER_PROCESSES_AUTOTUNE, value: "1" }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi, ephemeral-storage: 128Mi }
+            limits: { cpu: 100m, memory: 128Mi, ephemeral-storage: 128Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 20
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }

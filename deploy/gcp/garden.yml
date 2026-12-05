@@ -1,0 +1,9 @@
+kind: Deploy
+type: kubernetes
+name: edge
+description: GKE edge (Ingress, managed certificate, IAP + Cloud Armor BackendConfig, SSL policy). gcp only.
+disabled: ${environment.name != "gcp"}
+dependencies: [deploy.web]
+include: [manifests/**/*]
+spec:
+  manifestTemplates: [manifests/*.yaml]

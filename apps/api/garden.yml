@@ -1,0 +1,14 @@
+kind: Build
+type: container
+name: api
+description: Spring Boot API that wraps the Garden CLI
+include: [Dockerfile, .dockerignore, build.gradle.kts, settings.gradle.kts, "*.lockfile", gradle/**/*, gradlew, config/**/*, src/main/**/*]
+---
+kind: Deploy
+type: kubernetes
+name: api
+description: garden-ui-api Deployment, RBAC and in-cluster kubeconfig
+dependencies: [build.api]
+include: [manifests/**/*]
+spec:
+  manifestTemplates: [manifests/*.yaml]

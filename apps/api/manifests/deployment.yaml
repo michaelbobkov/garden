@@ -1,0 +1,106 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: garden-ui-api
+  labels: { app: garden-ui-api, app.kubernetes.io/part-of: garden-ui }
+spec:
+  replicas: ${var.apiReplicas}
+  # Run history is in memory and one run per environment is enforced in-process: never two pods.
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: garden-ui-api }
+  template:
+    metadata:
+      labels: { app: garden-ui-api, app.kubernetes.io/part-of: garden-ui }
+    spec:
+      serviceAccountName: garden-ui-api
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        # Shallow clone of the visualised Garden project (HTTPS only; optional read-only token).
+        - name: fetch-project
+          image: ${actions.build.api.outputs.deployment-image-id}
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              case "$TARGET_REPO" in https://*) ;; *) echo "TARGET_REPO must be an https URL" >&2; exit 1;; esac
+              if [ -n "$GIT_TOKEN" ]; then
+                auth=$(printf 'x-access-token:%s' "$GIT_TOKEN" | base64 -w0)
+                git -c "http.extraHeader=Authorization: Basic $auth" clone --quiet --depth 1 --branch "$TARGET_REF" -- "$TARGET_REPO" /workspace/project
+              else
+                git clone --quiet --depth 1 --branch "$TARGET_REF" -- "$TARGET_REPO" /workspace/project
+              fi
+          env:
+            - { name: TARGET_REPO, value: "${var.targetRepo}" }
+            - { name: TARGET_REF, value: "${var.targetRef}" }
+            - name: GIT_TOKEN
+              valueFrom: { secretKeyRef: { name: garden-ui-git, key: token, optional: true } }
+            - { name: HOME, value: /tmp }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 250m, memory: 256Mi, ephemeral-storage: 1Gi }
+            limits: { cpu: 250m, memory: 256Mi, ephemeral-storage: 1Gi }
+          volumeMounts:
+            - { name: workspace, mountPath: /workspace }
+            - { name: tmp, mountPath: /tmp }
+      containers:
+        - name: api
+          image: ${actions.build.api.outputs.deployment-image-id}
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: management, containerPort: 8081 }
+          env:
+            - { name: APP_ENVIRONMENT, value: "${var.appEnvironment}" }
+            - { name: APP_AUTH_MODE, value: "${var.authMode}" }
+            - { name: APP_IAP_PROJECT_NUMBER, value: "${var.iapProjectNumber}" }
+            - { name: APP_IAP_AUDIENCE, value: "${var.iapAudience}" }
+            - { name: APP_OPERATOR_EMAILS, value: "${var.operatorEmails}" }
+            - { name: APP_GARDEN_PROJECT_ROOT, value: /workspace/project }
+            - { name: APP_GARDEN_ENVIRONMENTS, value: "${var.targetEnvironments}" }
+            - name: APP_GARDEN_PASSTHROUGH_ENV
+              value: GARDEN_KUBE_CONTEXT,GARDEN_BUILD_MODE,GCP_PROJECT_ID,GCP_PROJECT_NUMBER,GCP_REGION,AR_REPOSITORY,UI_DOMAIN,UI_STATIC_IP_NAME,ARMOR_POLICY,SSL_POLICY,OPERATOR_EMAILS,IAP_AUDIENCE,GARDEN_UI_TARGET_REPO,GARDEN_UI_TARGET_REF,GARDEN_UI_TARGET_ENVIRONMENTS,GARDEN_UI_TARGET_NAMESPACE
+            - { name: KUBECONFIG, value: /etc/garden-ui/kubeconfig }
+          envFrom:
+            - configMapRef: { name: garden-ui-api-target-env }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            # JVM (45% of the limit) + the Garden CLI Node process share this budget.
+            requests: { cpu: 500m, memory: 2Gi, ephemeral-storage: 2Gi }
+            limits: { cpu: 500m, memory: 2Gi, ephemeral-storage: 2Gi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: management }
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: management }
+            periodSeconds: 20
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: management }
+            periodSeconds: 10
+          volumeMounts:
+            - { name: workspace, mountPath: /workspace }
+            - { name: home, mountPath: /home/app }
+            - { name: tmp, mountPath: /tmp }
+            - { name: kubeconfig, mountPath: /etc/garden-ui, readOnly: true }
+      volumes:
+        - name: workspace
+          emptyDir: { sizeLimit: 1Gi }
+        - name: home
+          emptyDir: { sizeLimit: 1Gi }
+        - name: tmp
+          emptyDir: { sizeLimit: 512Mi }
+        - name: kubeconfig
+          configMap:
+            name: garden-ui-api-kubeconfig
+            items: [{ key: kubeconfig, path: kubeconfig }]
