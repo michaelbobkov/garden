@@ -25,7 +25,7 @@
     "@gravity-ui/graph": "1.13.1",
     "@gravity-ui/icons": "2.24.1",
     "@gravity-ui/uikit": "8.3.0",
-    "react": "18.3.1",
+    "react": "19.3.1",
     "react-dom": "18.3.1",
     "zod": "4.6.7"
   },
@@ -37,7 +37,7 @@
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.14",
     "@types/node": "26.6.11",
-    "@types/react": "18.3.32",
+    "@types/react": "19.3.3",
     "@types/react-dom": "18.3.7",
     "@vitejs/plugin-react": "6.3.1",
     "@vitest/coverage-v8": "5.1.2",
