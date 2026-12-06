@@ -42,6 +42,7 @@ graph LR
 | JUnit 5, AssertJ, Mockito (via `spring-boot-starter-*-test`) | managed by Boot 4.2.0 BOM | tests | BOM |
 | ArchUnit | 1.5.1 | architecture rules | Maven Central |
 | swagger-request-validator-mockmvc | 3.0.0 | contract tests against `contracts/openapi.yaml` | Maven Central |
+| guava (test-only constraint) | 33.7.2-jre | forces the fixed version over 32.1.3 pulled by swagger-core 1.6 (GHSA-xxph-c9ww-hj94, High) | OSV-Scanner, 2026-12-06 |
 | Spotless + google-java-format | 8.12.0 / default of the plugin | formatting | Plugin Portal |
 | SpotBugs Gradle plugin + FindSecBugs | 6.5.15 / 1.14.0 | static analysis / security bugs | Plugin Portal / Maven Central |
 
@@ -62,10 +63,10 @@ apps/api/
   .env.example                  # names of every env var, no secrets
   src/main/java/dev/gardenui/api/
     GardenUiApplication.java    # entry point
-    config/   # AppProperties (the only place that reads env, validated, fail-fast), SecurityConfig, wiring of domain beans
+    config/   # AppProperties (the only place that reads env, validated, fail-fast), SecurityConfig, LocalDeveloperFilter (auth mode `none`, local only), wiring of domain beans
     api/      # REST controllers + request/response DTO records + RFC 9457 handler + request-id filter. Validation and mapping only.
     domain/   # framework-free: model (GardenAction, ActionState, Run…), ports (GardenGateway, AuditLog), services (ProjectService, RunService), validation (ActionNames)
-    infra/    # Garden CLI adapter (ProcessRunner, GardenCliGateway, GardenJsonParser), Caffeine caching decorator, SLF4J audit log
+    infra/    # Garden CLI adapter (ProcessRunner, GardenCliGateway, GardenJsonParser, GardenHomes = one temporary HOME per CLI invocation), Caffeine caching decorator, SLF4J audit log
   src/main/resources/application.properties   # maps env → properties, defaults with no secrets
   src/test/java/dev/gardenui/api/
     unit/ integration/ contract/ security/ architecture/
@@ -103,7 +104,7 @@ There is no database. In-memory state:
 
 - Caffeine caches: project (1 key), actions per env, status per env.
 - Run registry: a `ConcurrentHashMap<UUID, RunRecord>` bounded to `APP_RUNS_HISTORY_SIZE` (oldest finished runs are evicted first).
-- Log tail per run, capped at `APP_RUNS_MAX_LOG_BYTES`.
+- Log tail per run, capped at `APP_RUNS_MAX_LOG_CHARS` characters.
 
 Data classification:
 
@@ -135,7 +136,7 @@ The only place env is read is `config/AppProperties` (`@ConfigurationProperties(
 | `APP_GARDEN_QUERY_QUEUE_TIMEOUT` | duration | no | `10s` |
 | `APP_RUNS_MAX_CONCURRENT` | int 1..16 | no | `2` |
 | `APP_RUNS_HISTORY_SIZE` | int 1..1000 | no | `100` |
-| `APP_RUNS_MAX_LOG_BYTES` | bytes | no | `262144` |
+| `APP_RUNS_MAX_LOG_CHARS` | int (1024–4194304) | no | `262144` |
 | `APP_CACHE_PROJECT_TTL` / `APP_CACHE_ACTIONS_TTL` / `APP_CACHE_STATUS_TTL` | duration | no | `300s` / `60s` / `15s` |
 | `SERVER_PORT` / `MANAGEMENT_SERVER_PORT` | int | no | `8080` / `8081` |
 
@@ -176,7 +177,7 @@ Specific measures:
   - Concurrent callers for the same key share one in-flight load (Caffeine `get(key, loader)`), which prevents a cache stampede.
 - **Runs.** They execute on virtual threads (`spring.threads.virtual.enabled=true`).
 - **Output.** Streamed line by line into the tail buffer.
-- **Load test.** The k6 smoke test is `tests/perf/api-smoke.js` (CI `perf-smoke` job, against api with a fake garden).
+- **Load test.** The k6 smoke test is `tests/perf/api-smoke.js` (CI `perf-smoke` job: the real api image running the real Garden CLI against the exec-only project in `tests/smoke-project`).
 
 ## 10. Tests
 Test DB: not applicable (no database).
@@ -185,21 +186,23 @@ Fake Garden: integration tests run a POSIX shell script (`src/test/resources/gar
 
 | ID | Level | What | Requirement / threat | Status |
 |----|-------|------|----------------------|--------|
-| A-U1 | unit | `GardenJsonParserTest`: parses actions, status, config fixtures, maps unknown state → unknown, rejects `success:false` with sanitised error | ADR-0002, I1 | planned |
-| A-U2 | unit | `ActionNamesTest`: accepts valid names, rejects injection strings / leading dash / too long | T1 | planned |
-| A-U3 | unit | `RunServiceTest`: start → running → succeeded/failed/timed_out; one run per env (409); global cap (429); unknown action / wrong kind (422); log tail truncation and ANSI stripping; audit events; history bound | D2, T1, R1 | planned |
-| A-U4 | unit | `ProjectServiceTest`: env allowlist ∩ Garden envs, unknown env → exception | A01 | planned |
-| A-U5 | unit | `CachingGardenGatewayTest`: TTL hit/miss, single-flight; `QueryLimiterTest`: saturation → busy | D1 | planned |
-| A-U6 | unit | `IapJwtValidationTest`: issuer / audience (exact + prefix) / expiry validators | S1 | planned |
-| A-U7 | unit | `AuthModeGuardTest`: `none` outside local fails startup; missing project number in iap fails | S2, A02 | planned |
-| A-I1 | integration | `ProcessRunnerIT`: argv not shell-interpreted, env sanitised, timeout kills process, output cap | T1, I3, D2 | planned |
-| A-I2 | integration | `GardenCliGatewayIT`: end-to-end parse via fake garden script, correct argv (`--root`, `--env`, `-o json`) | ADR-0002 | planned |
-| A-C1 | contract | `OpenApiContractTest`: every endpoint's responses (200/202/4xx) validate against `contracts/openapi.yaml` | schema-first | planned |
-| A-S1 | security | `SecurityIapTest`: no/invalid token → 401; viewer/operator role mapping | S1, E1 | planned |
-| A-S2 | security | `RunApiSecurityTest`: viewer → 403 on runs, CSRF missing → 403, injection names → 400, unknown fields → 400, unknown env → 404 | E1, E2, T1, T2 | planned |
-| A-S3 | security | `ProblemHandlingTest`: Garden failure → 502 without stack/paths, has traceId; security headers present | I1, A02 | planned |
-| A-A1 | architecture | `ArchitectureTest`: domain is framework-free; api ↛ infra; env read only in config | layering | planned |
-| A-P1 | performance | k6 `tests/perf/api-smoke.js`: cached reads p95 < 50 ms, 0 errors | NFR | planned |
+| A-U1 | unit | `GardenJsonParserTest`: parses actions, status, config fixtures, maps unknown state → unknown, rejects `success:false` with sanitised error | ADR-0002, I1 | green |
+| A-U2 | unit | `ActionNamesTest`: accepts valid names, rejects injection strings / leading dash / too long | T1 | green |
+| A-U3 | unit | `RunServiceTest`: start → running → succeeded/failed/timed_out; one run per env (409); global cap (429); unknown action / wrong kind (422); log tail truncation and ANSI stripping; audit events; history bound | D2, T1, R1 | green |
+| A-U4 | unit | `ProjectServiceTest`: env allowlist ∩ Garden envs, unknown env → exception | A01 | green |
+| A-U5 | unit | `CachingGardenGatewayTest`: TTL hit/miss, single-flight, query limiter saturation → busy (also exercised in `GardenCliGatewayIT`) | D1 | green |
+| A-U6 | unit | `IapJwtValidationTest`: issuer / audience (exact + prefix) / expiry validators | S1 | green |
+| A-U7 | unit | `AuthModeGuardTest`: `none` outside local fails startup; missing project number in iap fails; blank optional IAP settings are treated as unset | S2, A02 | green |
+| A-I1 | integration | `ProcessRunnerIT`: argv not shell-interpreted, env sanitised, timeout kills process, output cap | T1, I3, D2 | green |
+| A-I2 | integration | `GardenCliGatewayIT`: end-to-end parse via fake garden script, correct argv (`--root`, `--env`, `-o json`) | ADR-0002 | green |
+| A-C1 | contract | `OpenApiContractTest`: every endpoint's responses (200/202/4xx) validate against `contracts/openapi.yaml` | schema-first | green |
+| A-S1 | security | `SecurityIapTest`: no/invalid token → 401; viewer/operator role mapping | S1, E1 | green |
+| A-S2 | security | `RunApiSecurityTest`: viewer → 403 on runs, CSRF missing → 403, injection names → 400, unknown fields → 400, unknown env → 404 | E1, E2, T1, T2 | green |
+| A-S3 | security | `ProblemHandlingTest`: Garden failure → 502 without stack/paths, has traceId; security headers present | I1, A02 | green |
+| A-A1 | architecture | `ArchitectureTest`: domain is framework-free; api ↛ infra; env read only in config | layering | green |
+| A-I3 | integration | `GardenHomesIT`: each lease gets its own HOME with the shared tool cache linked, `close()` deletes it without following symlinks; `GardenCliGatewayIT.everyInvocationRunsWithItsOwnTemporaryHome` | D3 | green |
+| A-S4 | security | `LocalAuthModeTest`: in `none` mode `/me` returns `local-developer` with VIEWER+OPERATOR and runs are allowed (no anonymous principal) | S3 | green |
+| A-P1 | performance | k6 `tests/perf/api-smoke.js` against the real api image + real Garden CLI on the exec-only smoke project: cached reads p95 < 50 ms, 0 errors (measured 17.8 ms) | NFR | green |
 
 ## 11. Workflows (CI/CD)
 - `ci.yml` jobs:
@@ -222,3 +225,10 @@ All of them are required gates on `main`.
 
 ## 13. Changelog
 - 2026-12-05: initial version (v0.1.0). The service was created with the endpoints above. Commit: initial.
+- 2026-12-06: fixes found by running the real Garden CLI in the api image (each test-first):
+  - `GardenHomes`: every Garden invocation gets its own temporary `HOME` (shared tool cache linked, `XDG_DATA_HOME` shared). Concurrent Garden processes otherwise crash on the global config store (threat D3).
+  - `LocalDeveloperFilter`: in auth mode `none`, `/me` returned 500 (no principal). It now authenticates a fixed `local-developer` with both roles (threat S3).
+  - Blank optional IAP settings (`APP_AUTH_IAP_*` set to "") are treated as unset instead of failing validation.
+  - `APP_RUNS_MAX_LOG_BYTES` renamed in the spec to the implemented `APP_RUNS_MAX_LOG_CHARS`.
+  - guava pinned to 33.7.2 on the test classpath (OSV finding).
+  Commit: not yet committed.

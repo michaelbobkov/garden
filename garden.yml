@@ -45,9 +45,11 @@ environments:
 providers:
   - name: local-kubernetes
     environments: [local]
+    namespace: ${var.namespace}
     context: ${local.env.GARDEN_KUBE_CONTEXT || "docker-desktop"}
   - name: kubernetes
     environments: [gcp]
+    namespace: ${var.namespace}
     # CI sets GARDEN_KUBE_CONTEXT to the gcloud context (gke_<project>_<region>_<cluster>); the api pod
     # sets it to "in-cluster" (see apps/api/manifests/kubeconfig.yaml).
     context: ${local.env.GARDEN_KUBE_CONTEXT || "set-GARDEN_KUBE_CONTEXT"}

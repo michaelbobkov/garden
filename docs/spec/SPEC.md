@@ -1,6 +1,6 @@
 # Garden UI — Global Specification
 
-Status: v0.1.0 · Last updated: 2026-12-05
+Status: v0.1.0 · Last updated: 2026-12-06
 
 ## 1. Goal and boundaries
 
@@ -51,7 +51,7 @@ The method is in the third column. "registry" means `pnpm view <pkg> version`, t
 | Validation (web) | zod | 4.6.7 | registry |
 | Unit tests (web) | Vitest + Testing Library | 5.1.2 / 16.3.3 | registry |
 | E2E | Playwright | 1.65.2 | registry |
-| Lint (web) | ESLint + typescript-eslint, Prettier | 10.16.0 / 8.74.0 / 3.10.2 | registry |
+| Lint (web) | ESLint + typescript-eslint, Prettier | 9.39.5 / 8.74.0 / 3.10.2 (ADR-0004: `jsx-a11y` peer is `<=9`) | registry, 2026-12-06 |
 | Lint (JVM) | Spotless (google-java-format), SpotBugs + FindSecBugs, javac `-Werror` | 8.12.0 / 6.5.15 / 1.14.0 | Gradle Plugin Portal, Maven Central |
 | Arch tests | ArchUnit | 1.5.1 | Maven Central |
 | Contract tests | swagger-request-validator-mockmvc | 3.0.0 | Maven Central |

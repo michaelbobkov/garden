@@ -1,0 +1,5 @@
+# Copy to env/prod.tfvars (git-ignored). No secrets belong here.
+project_id        = "my-gcp-project"
+region            = "europe-west1"
+github_repository = "your-org/garden-ui"
+iap_members       = ["group:platform-team@example.com"]

@@ -8,6 +8,7 @@ import dev.gardenui.api.domain.service.RunService;
 import dev.gardenui.api.infra.audit.Slf4jAuditLog;
 import dev.gardenui.api.infra.garden.CachingGardenGateway;
 import dev.gardenui.api.infra.garden.GardenCliGateway;
+import dev.gardenui.api.infra.garden.GardenHomes;
 import dev.gardenui.api.infra.garden.GardenJsonParser;
 import dev.gardenui.api.infra.garden.ProcessRunner;
 import dev.gardenui.api.infra.garden.QueryLimiter;
@@ -67,6 +68,7 @@ public class ApplicationConfig {
             new GardenJsonParser(),
             new GardenCliGateway.Settings(g.binary(), root, g.queryTimeout(), g.maxOutputBytes()),
             new QueryLimiter(g.maxConcurrentQueries(), g.queryQueueTimeout()),
+            new GardenHomes(Path.of(System.getProperty("user.home"))),
             clock);
     var c = props.cache();
     return new CachingGardenGateway(

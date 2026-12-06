@@ -35,7 +35,18 @@ public final class ProcessRunner {
 
   /** Runs to completion and captures stdout (stderr is discarded) up to {@code maxBytes}. */
   public Result run(List<String> command, Path workDir, Duration timeout, long maxBytes) {
-    ProcessBuilder pb = builder(command, workDir).redirectError(ProcessBuilder.Redirect.DISCARD);
+    return run(command, workDir, timeout, maxBytes, Map.of());
+  }
+
+  /** Like {@link #run(List, Path, Duration, long)} with extra variables layered on the base env. */
+  public Result run(
+      List<String> command,
+      Path workDir,
+      Duration timeout,
+      long maxBytes,
+      Map<String, String> extraEnv) {
+    ProcessBuilder pb =
+        builder(command, workDir, extraEnv).redirectError(ProcessBuilder.Redirect.DISCARD);
     Process process = start(pb);
     var out = new ByteArrayOutputStream();
     var overflow = new AtomicBoolean();
@@ -59,7 +70,17 @@ public final class ProcessRunner {
   /** Runs to completion streaming merged stdout+stderr lines to {@code lineSink}. */
   public Result stream(
       List<String> command, Path workDir, Duration timeout, Consumer<String> lineSink) {
-    ProcessBuilder pb = builder(command, workDir).redirectErrorStream(true);
+    return stream(command, workDir, timeout, lineSink, Map.of());
+  }
+
+  /** Like {@link #stream(List, Path, Duration, Consumer)} with extra environment variables. */
+  public Result stream(
+      List<String> command,
+      Path workDir,
+      Duration timeout,
+      Consumer<String> lineSink,
+      Map<String, String> extraEnv) {
+    ProcessBuilder pb = builder(command, workDir, extraEnv).redirectErrorStream(true);
     Process process = start(pb);
     Thread reader =
         Thread.ofVirtual()
@@ -83,11 +104,15 @@ public final class ProcessRunner {
     return finished ? new Result(process.exitValue(), "", false) : new Result(-1, "", true);
   }
 
-  private ProcessBuilder builder(List<String> command, Path workDir) {
+  private ProcessBuilder builder(List<String> command, Path workDir, Map<String, String> extraEnv) {
+    // Reviewed false positive: argv vector with no shell; the binary is fixed by config and user
+    // input is only action/env names that passed ActionNames / the env allowlist (A-U2, A-I1).
+    // nosemgrep: java.lang.security.audit.command-injection-process-builder.command-injection-process-builder
     ProcessBuilder pb = new ProcessBuilder(List.copyOf(command)).directory(workDir.toFile());
     Map<String, String> env = pb.environment();
     env.clear();
     env.putAll(environment);
+    env.putAll(extraEnv);
     return pb;
   }
 

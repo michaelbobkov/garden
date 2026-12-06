@@ -1,0 +1,17 @@
+# gitleaks config: default rules plus an allowlist for generated, git-ignored output only.
+# CI scans git history (`gitleaks git`), where these paths never appear; the allowlist keeps
+# local working-tree scans (`gitleaks dir`) free of false positives from minified vendor code
+# (e.g. Gravity UI i18n keys in apps/web/dist matched by generic-api-key).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated build output and installed dependencies (git-ignored)"
+paths = [
+  '''(^|/)apps/web/dist/''',
+  '''(^|/)apps/web/node_modules/''',
+  '''(^|/)apps/web/playwright-report/''',
+  '''(^|/)apps/web/test-results/''',
+  '''(^|/)apps/api/build/''',
+  '''(^|/)apps/api/\.gradle/''',
+]

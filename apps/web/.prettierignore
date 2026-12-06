@@ -3,3 +3,6 @@ coverage
 pnpm-lock.yaml
 playwright-report
 test-results
+# Garden-templated deployment YAML (checked by the garden-config and Trivy jobs, not Prettier)
+garden.yml
+manifests

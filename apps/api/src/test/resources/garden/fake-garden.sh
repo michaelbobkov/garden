@@ -2,6 +2,7 @@
 # Test double for the Garden CLI (integration tests only). Emits recorded Garden 0.14.20 JSON
 # and enforces the argv contract the adapter must follow (ADR-0002).
 dir=$(cd "$(dirname "$0")" && pwd)
+if [ -n "$GARDEN_UI_FAKE_HOME_LOG" ]; then echo "$HOME" >> "$GARDEN_UI_FAKE_HOME_LOG"; fi
 fail() { printf '{"success":false,"errors":[{"type":"test","message":"%s"}]}\n' "$1"; exit 1; }
 case " $* " in *" --root "*) ;; *) fail "missing --root" ;; esac
 case "$1 $2" in

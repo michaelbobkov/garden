@@ -1,0 +1,6 @@
+# Each suppression needs a justification and is reviewed with the threat model (docs/spec/threat-model.md).
+
+# GKE "master authorized networks": the cluster has no IP endpoint at all (ip_endpoints_config.enabled = false);
+# the control plane is reachable only through the IAM-authorised DNS endpoint (infra/gcp/main.tf, ADR-0005).
+AVD-GCP-0061
+GCP-0061

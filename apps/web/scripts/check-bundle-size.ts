@@ -19,7 +19,10 @@ const KB = 1024;
 const BUDGET_INITIAL = 350 * KB;
 const BUDGET_GRAPH = 250 * KB;
 const dist = join(import.meta.dirname, '..', 'dist');
-const manifest = JSON.parse(readFileSync(join(dist, '.vite', 'manifest.json'), 'utf8')) as Record<string, ManifestChunk>;
+const manifest = JSON.parse(readFileSync(join(dist, '.vite', 'manifest.json'), 'utf8')) as Record<
+  string,
+  ManifestChunk
+>;
 
 function closure(start: string): Set<string> {
   const seen = new Set<string>();

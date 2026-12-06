@@ -37,6 +37,14 @@ dependencies {
     testImplementation(libs.swagger.request.validator.mockmvc)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
+    constraints {
+        // swagger-core 1.6.x (via swagger-request-validator, test only) pulls guava 32.1.3:
+        // GHSA-xxph-c9ww-hj94 (High). Force the fixed line until upstream bumps it.
+        testImplementation("com.google.guava:guava:33.7.2-jre") {
+            because("GHSA-xxph-c9ww-hj94 fixed in 33.7.2")
+        }
+    }
+
     spotbugsPlugins(libs.findsecbugs)
 }
 

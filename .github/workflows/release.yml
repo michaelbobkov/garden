@@ -1,0 +1,119 @@
+# Release: on a v* tag, build + push images with Garden, sign them (keyless cosign) with an SBOM
+# attestation, deploy to GKE with Garden and verify every Deploy action is ready.
+# Authentication: GitHub OIDC → Workload Identity Federation (no service-account keys).
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: garden build, sign, deploy (gcp)
+    runs-on: ubuntu-24.04
+    environment: production # protected: required reviewers; the WIF provider only trusts this environment
+    permissions:
+      contents: read
+      id-token: write # GCP WIF and Sigstore keyless signing
+    env:
+      GARDEN_DISABLE_ANALYTICS: 'true'
+      GARDEN_DISABLE_VERSION_CHECK: 'true'
+      GARDEN_BUILD_MODE: local-docker
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_PROJECT_NUMBER: ${{ vars.GCP_PROJECT_NUMBER }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      GKE_CLUSTER: ${{ vars.GKE_CLUSTER }}
+      AR_REPOSITORY: ${{ vars.AR_REPOSITORY }}
+      UI_DOMAIN: ${{ vars.UI_DOMAIN }}
+      UI_STATIC_IP_NAME: ${{ vars.UI_STATIC_IP_NAME }}
+      ARMOR_POLICY: ${{ vars.ARMOR_POLICY }}
+      SSL_POLICY: ${{ vars.SSL_POLICY }}
+      OPERATOR_EMAILS: ${{ vars.OPERATOR_EMAILS }}
+      IAP_AUDIENCE: ${{ vars.IAP_AUDIENCE }}
+      GARDEN_UI_TARGET_REPO: ${{ vars.GARDEN_UI_TARGET_REPO || format('https://github.com/{0}.git', github.repository) }}
+      GARDEN_UI_TARGET_REF: ${{ vars.GARDEN_UI_TARGET_REF || 'main' }}
+      GARDEN_UI_TARGET_ENVIRONMENTS: ${{ vars.GARDEN_UI_TARGET_ENVIRONMENTS || 'gcp' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOYER_SA }}
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          install_components: gke-gcloud-auth-plugin
+
+      - name: Cluster credentials (DNS endpoint) and registry login
+        run: |
+          gcloud container clusters get-credentials "$GKE_CLUSTER" --region "$GCP_REGION" --dns-endpoint
+          gcloud auth configure-docker "$GCP_REGION-docker.pkg.dev" --quiet
+          echo "GARDEN_KUBE_CONTEXT=$(kubectl config current-context)" >> "$GITHUB_ENV"
+
+      - run: bash .github/scripts/install-garden.sh
+
+      - name: Build and push images
+        run: garden build --env gcp --yes
+
+      - name: Resolve pushed image digests
+        id: images
+        run: |
+          set -euo pipefail
+          registry="$GCP_REGION-docker.pkg.dev/$GCP_PROJECT_ID/$AR_REPOSITORY"
+          garden get actions --kind Build --detail --env gcp -o json > builds.json
+          for name in api web; do
+            version=$(jq -er --arg n "$name" '.result.actions[] | select(.name == $n) | .version.versionString' builds.json)
+            digest=$(gcloud artifacts docker images describe "$registry/$name:$version" --format='value(image_summary.digest)')
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no digest for $name:$version" >&2; exit 1; }
+            echo "$name=$registry/$name@$digest" >> "$GITHUB_OUTPUT"
+          done
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: SBOM (api)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ steps.images.outputs.api }}
+          format: spdx-json
+          output-file: sbom-api.spdx.json
+          upload-artifact: false
+
+      - name: SBOM (web)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ steps.images.outputs.web }}
+          format: spdx-json
+          output-file: sbom-web.spdx.json
+          upload-artifact: false
+
+      - name: Sign images and attest SBOMs (keyless)
+        env:
+          API_REF: ${{ steps.images.outputs.api }}
+          WEB_REF: ${{ steps.images.outputs.web }}
+        run: |
+          set -euo pipefail
+          cosign sign --yes "$API_REF"
+          cosign sign --yes "$WEB_REF"
+          cosign attest --yes --type spdxjson --predicate sbom-api.spdx.json "$API_REF"
+          cosign attest --yes --type spdxjson --predicate sbom-web.spdx.json "$WEB_REF"
+
+      - name: Deploy
+        run: garden deploy --env gcp --yes
+
+      - name: Smoke check (every Deploy action ready)
+        run: |
+          set -euo pipefail
+          garden get status --skip-detail --env gcp -o json > status.json
+          jq -e '[.result.actions.Deploy[] | select(.state != "ready")] | length == 0' status.json \
+            || { jq '.result.actions.Deploy | map_values(.state)' status.json; exit 1; }

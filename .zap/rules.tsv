@@ -1,0 +1,4 @@
+10010	IGNORE	XSRF-TOKEN cookie is readable by JS by design (Spring SPA CSRF, ADR-0006); SameSite=Strict, Secure behind TLS
+10049	IGNORE	Informational: API responses are intentionally no-store; hashed assets are immutable
+10055	IGNORE	Accepted residual: Gravity UI and @gravity-ui/graph set inline style attributes; scripts stay 'self' only (web.md section 8)
+10109	IGNORE	Informational: identifies a SPA

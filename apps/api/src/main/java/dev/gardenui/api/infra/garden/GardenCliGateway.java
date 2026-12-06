@@ -27,6 +27,7 @@ public final class GardenCliGateway implements GardenGateway {
   private final GardenJsonParser parser;
   private final Settings settings;
   private final QueryLimiter limiter;
+  private final GardenHomes homes;
   private final Clock clock;
 
   public GardenCliGateway(
@@ -34,11 +35,13 @@ public final class GardenCliGateway implements GardenGateway {
       GardenJsonParser parser,
       Settings settings,
       QueryLimiter limiter,
+      GardenHomes homes,
       Clock clock) {
     this.runner = runner;
     this.parser = parser;
     this.settings = settings;
     this.limiter = limiter;
+    this.homes = homes;
     this.clock = clock;
   }
 
@@ -80,8 +83,11 @@ public final class GardenCliGateway implements GardenGateway {
             "--show-timestamps",
             "--log-level",
             "info"));
-    var result = runner.stream(argv, settings.projectRoot(), timeout, lineSink);
-    return new ExecutionResult(result.exitCode(), result.timedOut());
+    try (var home = homes.lease()) {
+      var result =
+          runner.stream(argv, settings.projectRoot(), timeout, lineSink, home.environment());
+      return new ExecutionResult(result.exitCode(), result.timedOut());
+    }
   }
 
   private <T> T query(Function<String, T> parse, String... args) {
@@ -90,9 +96,16 @@ public final class GardenCliGateway implements GardenGateway {
     argv.addAll(List.of(args));
     argv.addAll(List.of("--root", settings.projectRoot().toString(), "-o", "json"));
     return limiter.call(() -> {
-      var r =
-          runner.run(
-              argv, settings.projectRoot(), settings.queryTimeout(), settings.maxOutputBytes());
+      ProcessRunner.Result r;
+      try (var home = homes.lease()) {
+        r =
+            runner.run(
+                argv,
+                settings.projectRoot(),
+                settings.queryTimeout(),
+                settings.maxOutputBytes(),
+                home.environment());
+      }
       if (r.timedOut()) {
         throw new GardenTimeoutException();
       }

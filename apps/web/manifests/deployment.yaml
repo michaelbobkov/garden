@@ -24,7 +24,6 @@ spec:
             - { name: http, containerPort: 8080 }
           env:
             - { name: API_UPSTREAM, value: "garden-ui-api:8080" }
-            - { name: NGINX_ENTRYPOINT_WORKER_PROCESSES_AUTOTUNE, value: "1" }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

@@ -7,6 +7,7 @@ import dev.gardenui.api.domain.error.GardenCommandException;
 import dev.gardenui.api.domain.model.ActionState;
 import dev.gardenui.api.domain.model.RunCommand;
 import dev.gardenui.api.infra.garden.GardenCliGateway;
+import dev.gardenui.api.infra.garden.GardenHomes;
 import dev.gardenui.api.infra.garden.GardenJsonParser;
 import dev.gardenui.api.infra.garden.ProcessRunner;
 import dev.gardenui.api.infra.garden.QueryLimiter;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 
 /** A-I2 · ADR-0002: the adapter builds the documented argv and parses real Garden JSON. */
 @DisabledOnOs(OS.WINDOWS)
@@ -36,6 +38,8 @@ class GardenCliGatewayIT {
     projectRoot = Path.of(GardenCliGatewayIT.class.getResource("/garden/project").toURI());
   }
 
+  @TempDir Path sharedHome;
+
   private GardenCliGateway gateway(Map<String, String> env) {
     var base = new java.util.HashMap<>(env);
     base.put("PATH", "/usr/local/bin:/usr/bin:/bin");
@@ -45,7 +49,20 @@ class GardenCliGatewayIT {
         new GardenCliGateway.Settings(
             fake.toString(), projectRoot, Duration.ofSeconds(10), 1_000_000),
         new QueryLimiter(2, Duration.ofSeconds(1)),
+        new GardenHomes(sharedHome),
         Clock.systemUTC());
+  }
+
+  @Test
+  void everyInvocationRunsWithItsOwnTemporaryHome() throws Exception {
+    Path log = sharedHome.resolve("homes.log");
+    var g = gateway(Map.of("GARDEN_UI_FAKE_HOME_LOG", log.toString()));
+    g.project();
+    g.execute(RunCommand.DEPLOY, "local", List.of("api"), line -> {}, Duration.ofSeconds(10));
+    List<String> homes = java.nio.file.Files.readAllLines(log);
+    assertThat(homes).hasSize(2).doesNotHaveDuplicates();
+    assertThat(homes)
+        .allSatisfy(h -> assertThat(Path.of(h)).startsWithRaw(sharedHome).doesNotExist());
   }
 
   @Test

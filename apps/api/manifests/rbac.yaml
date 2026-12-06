@@ -28,7 +28,7 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: garden-ui-api
-    namespace: ${environment.namespace}
+    namespace: ${var.namespace}
 ---
 # Garden needs to create/update workloads only in the namespace of the visualised project.
 apiVersion: rbac.authorization.k8s.io/v1
@@ -44,4 +44,4 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: garden-ui-api
-    namespace: ${environment.namespace}
+    namespace: ${var.namespace}
