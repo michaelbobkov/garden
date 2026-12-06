@@ -12,7 +12,7 @@ RUN pnpm build && rm -rf dist/.vite
 # nginxinc/nginx-unprivileged lagged behind (its newest stable-alpine still shipped nginx 1.30.6 with
 # fixable CRITICAL CVEs), so the same non-root changes are applied here: no `user` directive,
 # pid file and temp paths in /tmp (emptyDir/tmpfs), listen 8080 (in the template).
-FROM nginx:1.30.8-alpine-slim@sha256:e9eaa7298465eab06d618c51556fdcf3fb5061f9ff40bd28ee898fbd7ee7f900
+FROM nginx:1.31.0-alpine-slim@sha256:241b0d0fe06250e026e7a35a008d022c9a1d3bec19442d65cc33b84d0b5dd64d
 # Root FS is read-only at runtime: the template is rendered into /tmp and linked into conf.d.
 ENV API_UPSTREAM=api:8080 \
     NGINX_ENVSUBST_OUTPUT_DIR=/tmp
