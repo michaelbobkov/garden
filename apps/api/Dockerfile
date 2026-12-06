@@ -6,7 +6,7 @@ COPY --chown=gradle:gradle . .
 RUN gradle --no-daemon -q bootJar -x test
 
 # ---- garden: download the Garden CLI release and verify its sha256 ----
-FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd AS garden
+FROM eclipse-temurin:26.0.2.1_1-jre-noble@sha256:adfd44c114916dc79fa9a24087fbac34252096edb9892d1c2d9d82db3f8947b3 AS garden
 ARG GARDEN_VERSION=0.14.20
 ARG GARDEN_SHA256_AMD64=83e148491e00cb5ca831caeb401a3d1bc5cb8d66b972150af96a129ab7aac505
 ARG GARDEN_SHA256_ARM64=7a196797625ecd01b13c790809a8ffd2de7c0b6336bff990b8d85b98d342dbce
@@ -26,7 +26,7 @@ RUN set -eu; \
     rm /tmp/garden.tgz
 
 # ---- runtime: JRE 25 + git + Garden, non-root, no shell tools beyond the base image ----
-FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd
+FROM eclipse-temurin:26.0.2.1_1-jre-noble@sha256:adfd44c114916dc79fa9a24087fbac34252096edb9892d1c2d9d82db3f8947b3
 RUN set -eu; \
     apt-get update; \
     apt-get install -y --no-install-recommends git ca-certificates; \
