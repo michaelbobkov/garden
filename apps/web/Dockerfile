@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Build: node 26 LTS + pnpm (pinned via packageManager / corepack), reproducible from pnpm-lock.yaml.
-FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS build
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 WORKDIR /app
 RUN npm install -g pnpm@12.26.0 --ignore-scripts
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
