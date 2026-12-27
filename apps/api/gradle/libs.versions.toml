@@ -1,6 +1,6 @@
 # Versions verified 2026-12-05 against Maven Central / Gradle Plugin Portal (see docs/spec/services/api.md §3)
 [versions]
-spring-boot = "4.2.0"
+spring-boot = "4.2.1"
 caffeine = "3.3.1"
 archunit = "1.5.1"
 swagger-request-validator = "3.0.0"
